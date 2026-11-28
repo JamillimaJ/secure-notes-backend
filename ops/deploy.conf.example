@@ -1,0 +1,26 @@
+# Secure Notes Backend - Deployment Configuration Template
+# Copy to ops/deploy.conf (gitignored) and fill in your server details.
+# No secrets in this file; .env.mongo and .env.api are generated on the VPS (mode 600).
+
+PROJECT=secure-notes
+ENV=prod
+DEST=/srv/secure-notes-api
+
+# VPS SSH details
+SERVER_IP="your-vps-ip"
+SSH_HOST="ubuntu@your-vps-ip"
+SSH_KEY=~/.ssh/your-key.pem
+
+# Host port bound to 127.0.0.1
+API_PORT=5050
+
+# MongoDB database name
+MONGO_DB=secure_notes
+
+# Dedicated Nginx virtual host & SSL
+API_DOMAIN="notes-api.duckdns.org"
+SSL_EMAIL="admin@example.com"
+NGINX_SITE="secure-notes-api"
+
+# Allowed frontend origins (comma-separated, used by make-env.sh on initial setup)
+CORS_ORIGIN="https://secure-notes.test-devsda.workers.dev,http://localhost:5173"

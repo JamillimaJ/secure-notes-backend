@@ -1,0 +1,31 @@
+# Secure Notes API - Dedicated Nginx Virtual Host (HTTP)
+# Coexists safely alongside existing sites (does NOT declare default_server).
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name @API_DOMAIN@;
+
+    location ^~ /.well-known/acme-challenge/ {
+        default_type "text/plain";
+        root /var/www/html;
+    }
+
+@SSL_REDIRECT@
+
+    access_log /var/log/nginx/@NGINX_SITE@.access.log;
+    error_log  /var/log/nginx/@NGINX_SITE@.error.log;
+
+    location / {
+        proxy_pass http://127.0.0.1:@API_PORT@;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_read_timeout 60s;
+        proxy_connect_timeout 30s;
+    }
+}

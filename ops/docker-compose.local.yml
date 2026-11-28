@@ -1,0 +1,23 @@
+# Local Development MongoDB 7 Container
+# Start with: docker compose -f ops/docker-compose.local.yml up -d
+# Connect via Mongoose: MONGODB_URI=mongodb://127.0.0.1:27017/secure-notes
+
+name: secure-notes-local
+
+services:
+  mongo:
+    image: mongo:7
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25", "--bind_ip_all"]
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - local-mongo-data:/data/db
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  local-mongo-data:

@@ -1,0 +1,71 @@
+# Secure Notes Backend Production Stack (MongoDB 7 + Express TypeScript API)
+# Sized to coexist safely alongside other workloads on a 2 GB RAM VPS.
+
+name: ${PROJECT}-${ENV}
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  mongo:
+    image: mongo:7
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25", "--bind_ip_all"]
+    env_file: ../.env.mongo
+    environment:
+      MONGO_DB: ${MONGO_DB}
+    volumes:
+      - mongo-data:/data/db
+      - ./mongo/init-app-user.sh:/docker-entrypoint-initdb.d/10-app-user.sh:ro
+    init: true
+    mem_limit: 400m
+    mem_reservation: 150m
+    restart: unless-stopped
+    logging: *logging
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet -u "$$MONGO_INITDB_ROOT_USERNAME" -p "$$MONGO_INITDB_ROOT_PASSWORD"
+          --authenticationDatabase admin --eval "db.adminCommand('ping').ok"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  api:
+    build:
+      context: ..
+      dockerfile: ops/docker/Dockerfile
+    image: ${PROJECT}-${ENV}-api:${TAG:-latest}
+    env_file: ../.env.api
+    environment:
+      PORT: "5000"
+      NODE_ENV: "production"
+    init: true
+    ports:
+      - "127.0.0.1:${API_PORT}:5000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    mem_limit: 256m
+    mem_reservation: 128m
+    restart: unless-stopped
+    logging: *logging
+    stop_grace_period: 20s
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:5000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 20s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+volumes:
+  mongo-data:
