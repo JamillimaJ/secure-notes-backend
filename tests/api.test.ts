@@ -444,5 +444,35 @@ describe('Secure Note-Taking API Integration Tests', () => {
         .set('Authorization', `Bearer ${aliceToken}`);
       expect(newTokenRes.body.data).toEqual([{ _id: alice._id, name: 'Alice Chowdhury' }]);
     });
+
+    it('lists all posts across users via GET /api/posts sorted by updatedAt descending without leaking author emails', async () => {
+      const { token: aliceToken } = await registerUser('Alice', 'alice@test.com');
+      const { token: bobToken } = await registerUser('Bob', 'bob@test.com');
+
+      await request(app())
+        .post('/api/posts')
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .send({ title: 'First Post', body: 'Older post' });
+
+      // Ensure distinct updatedAt timestamps.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      await request(app())
+        .post('/api/posts')
+        .set('Authorization', `Bearer ${bobToken}`)
+        .send({ title: 'Latest Post', body: 'Newest post' });
+
+      const res = await request(app())
+        .get('/api/posts?page=1&limit=10')
+        .set('Authorization', `Bearer ${aliceToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.meta.total).toBe(2);
+      expect(res.body.data[0].title).toBe('Latest Post');
+      expect(res.body.data[0].author.name).toBe('Bob');
+      expect(res.body.data[0].author.email).toBeUndefined();
+      expect(res.body.data[1].title).toBe('First Post');
+      expect(res.body.data[1].author.name).toBe('Alice');
+    });
   });
 });

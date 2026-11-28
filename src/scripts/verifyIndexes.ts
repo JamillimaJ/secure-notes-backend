@@ -166,8 +166,8 @@ async function runAudit(): Promise<void> {
     ];
 
     console.log('\nCustom indexes found:', customIndexes);
-    if (customIndexes.length !== 5) {
-      throw new Error(`Expected exactly 5 custom indexes, found ${customIndexes.length}`);
+    if (customIndexes.length !== 6) {
+      throw new Error(`Expected exactly 6 custom indexes, found ${customIndexes.length}`);
     }
 
     const checks: Array<{ name: string; ok: boolean; detail: string }> = [];
@@ -265,7 +265,23 @@ async function runAudit(): Promise<void> {
       detail: `indexes=${searchPlan.indexNames.join(',')}, stages=${searchPlan.stages.join('->')}`,
     });
 
-    // 8. Scenario 1 filtered by interest
+    // 8. Global all posts feed sorted by Last Updated (updatedAt: -1)
+    const allPostsExplain = await Post.find({})
+      .sort({ updatedAt: -1 })
+      .skip(0)
+      .limit(5)
+      .explain('executionStats');
+    const allPostsPlan = inspectWinningPlan(allPostsExplain);
+    checks.push({
+      name: 'All posts feed (sort updatedAt:-1)',
+      ok:
+        !allPostsPlan.hasCollScan &&
+        !allPostsPlan.hasBlockingSort &&
+        allPostsPlan.indexNames.includes('updatedAt_-1'),
+      detail: `indexes=${allPostsPlan.indexNames.join(',')}, stages=${allPostsPlan.stages.join('->')}`,
+    });
+
+    // 9. Scenario 1 filtered by interest
     const s1Explain = await User.collection
       .aggregate(buildUsersByInterestsPipeline(0, 10, 'chess'))
       .explain('executionStats');
@@ -319,7 +335,7 @@ async function runAudit(): Promise<void> {
       throw new Error(`${failed} index audit check(s) failed`);
     }
 
-    console.log('\nAll 5 custom indexes and execution plans verified cleanly.');
+    console.log('\nAll 6 custom indexes and execution plans verified cleanly.');
   } finally {
     await disconnectDatabase();
     if (memoryServer) {

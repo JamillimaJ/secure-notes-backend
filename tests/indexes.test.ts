@@ -62,7 +62,7 @@ describe('MongoDB Minimal Indexing & Explain Plan Audit', () => {
     await stopTestDatabase();
   });
 
-  it('defines exactly 5 custom indexes across all collections via schema.index()', async () => {
+  it('defines exactly 6 custom indexes across all collections via schema.index()', async () => {
     const [userIdx, noteIdx, postIdx] = await Promise.all([
       User.collection.indexes(),
       Note.collection.indexes(),
@@ -75,8 +75,20 @@ describe('MongoDB Minimal Indexing & Explain Plan Audit', () => {
 
     expect(userCustom).toEqual(['email_1', 'interests_1', 'nameTokens_1']);
     expect(noteCustom).toEqual(['owner_1__id_-1']);
-    expect(postCustom).toEqual(['author_1__id_-1']);
-    expect(userCustom.length + noteCustom.length + postCustom.length).toBe(5);
+    expect(postCustom).toEqual(['author_1__id_-1', 'updatedAt_-1']);
+    expect(userCustom.length + noteCustom.length + postCustom.length).toBe(6);
+  });
+
+  it('uses updatedAt_-1 index for GET /api/posts global feed with zero COLLSCAN and zero blocking SORT', async () => {
+    const explain = await Post.find({})
+      .sort({ updatedAt: -1 })
+      .skip(0)
+      .limit(5)
+      .explain('executionStats');
+    const summary = inspectWinningPlan(explain);
+    expect(summary.hasCollScan).toBe(false);
+    expect(summary.hasBlockingSort).toBe(false);
+    expect(summary.indexNames).toContain('updatedAt_-1');
   });
 
   it('uses multikey nameTokens_1 index for any-word name autocomplete with zero COLLSCAN and zero SORT', async () => {
