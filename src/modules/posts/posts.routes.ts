@@ -3,7 +3,7 @@ import { authenticate } from '../../middlewares/auth';
 import { validate } from '../../middlewares/validate';
 import { asyncHandler } from '../../utils/asyncHandler';
 import * as postsController from './posts.controller';
-import { createPostBodySchema, postIdParamsSchema } from './posts.schemas';
+import { createPostBodySchema, listPostsQuerySchema, postIdParamsSchema } from './posts.schemas';
 
 export function createPostsRouter(): Router {
   const router = Router();
@@ -14,6 +14,12 @@ export function createPostsRouter(): Router {
     '/',
     validate({ body: createPostBodySchema }),
     asyncHandler(postsController.createPost)
+  );
+
+  router.get(
+    '/',
+    validate({ query: listPostsQuerySchema }),
+    asyncHandler(postsController.listAllPosts)
   );
 
   router.get(

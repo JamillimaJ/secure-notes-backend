@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema } from '../../utils/pagination';
+import { objectIdSchema, paginationQuerySchema } from '../../utils/pagination';
 
 export const createPostBodySchema = z
   .object({
@@ -11,5 +11,7 @@ export const createPostBodySchema = z
 export const postIdParamsSchema = z.object({
   id: objectIdSchema,
 });
+
+export const listPostsQuerySchema = paginationQuerySchema;
 
 export type CreatePostInput = z.infer<typeof createPostBodySchema>;

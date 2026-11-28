@@ -7,6 +7,12 @@ export async function createPost(req: Request, res: Response): Promise<void> {
   res.status(201).json({ data: post });
 }
 
+export async function listAllPosts(req: Request, res: Response): Promise<void> {
+  const { page, limit } = req.query as unknown as { page: number; limit: number };
+  const result = await postsService.listAllPosts(page, limit);
+  res.status(200).json(result);
+}
+
 export async function getPostById(req: Request, res: Response): Promise<void> {
   const post = await postsService.getPostById(req.params.id);
   res.status(200).json({ data: post });

@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 import { Post } from '../../models/Post';
 import { AuthUser } from '../../types/express';
 import { AppError } from '../../utils/AppError';
+import { buildPaginationMeta, getPagination } from '../../utils/pagination';
 import { CreatePostInput } from './posts.schemas';
 
 export async function createPost(authorId: string, input: CreatePostInput) {
@@ -11,6 +12,26 @@ export async function createPost(authorId: string, input: CreatePostInput) {
     author: new Types.ObjectId(authorId),
   });
   return post.toJSON();
+}
+
+export async function listAllPosts(page: number, limit: number) {
+  const { skip } = getPagination(page, limit);
+
+  // Sort uses explicit { updatedAt: -1 } index; estimatedDocumentCount() avoids unfiltered COLLSCAN.
+  const [items, total] = await Promise.all([
+    Post.find({})
+      .sort({ updatedAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .populate('author', 'name interests')
+      .lean(),
+    Post.estimatedDocumentCount(),
+  ]);
+
+  return {
+    data: items,
+    meta: buildPaginationMeta(page, limit, total),
+  };
 }
 
 export async function getPostById(postId: string) {
