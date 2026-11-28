@@ -44,7 +44,7 @@ src/
 
 ---
 
-## Minimal Indexing Strategy (4 Custom Indexes Total)
+## Minimal Indexing Strategy (5 Custom Indexes Total)
 
 Every custom index is declared exclusively via `schema.index(...)` with zero inline `index: true` or `unique: true` field options so the full indexing strategy is visible during code review.
 Global list views (`GET /api/users`, `GET /api/notes/all`) sort newest-first by `{ _id: -1 }` using MongoDB's built-in `_id` index and read totals via `estimatedDocumentCount()`, avoiding three redundant `{ createdAt: -1 }` indexes and unfiltered `COLLSCAN` counts.
@@ -55,6 +55,7 @@ Global list views (`GET /api/users`, `GET /api/notes/all`) sort newest-first by 
 | `users` | `{ _id: 1 }` (built-in) | Single (auto) | Single-user reads, auth middleware lookup, `GET /api/users` (`sort({ _id: -1 })`), Scenario 2 `$match` |
 | `users` | `{ email: 1 }, { unique: true }` | Unique | Login lookup and duplicate email enforcement on register and admin user creation |
 | `users` | `{ interests: 1 }` | Multikey | Scenario 1 interest-filtered aggregation (`GET /api/users/by-interests?interest=...`) |
+| `users` | `{ nameTokens: 1 }` | Multikey | Any-word prefix autocomplete search (`GET /api/users/search?q=...`) with tight B-Tree range bounds |
 | `notes` | `{ _id: 1 }` (built-in) | Single (auto) | Single-note reads and `GET /api/notes/all` (`sort({ _id: -1 })`) |
 | `notes` | `{ owner: 1, _id: -1 }` | Compound (ESR) | `GET /api/notes` paginated list, `countDocuments({ owner })` (`COUNT_SCAN`), and cascade delete |
 | `posts` | `{ _id: 1 }` (built-in) | Single (auto) | `GET /api/posts/:id` and `DELETE /api/posts/:id` |
@@ -101,6 +102,7 @@ All list endpoints accept `?page=1&limit=10` (clamped to `limit <= 50`) and retu
 | `GET` | `/api/notes/:id` | Owner, Admin | Read a note (`404` for non-owners) |
 | `PATCH` | `/api/notes/:id` | Owner | Update own note |
 | `DELETE` | `/api/notes/:id` | Owner | Delete own note |
+| `GET` | `/api/users/search` | User, Admin | Any-word prefix name autocomplete (`?q=...&limit=8`, returns `_id` and `name` only) |
 | `GET` | `/api/users/by-interests` | User, Admin | Scenario 1: Users grouped by interests (`?interest=` optional) |
 | `GET` | `/api/users/:userId/posts` | User, Admin | Scenario 2: Paginated posts for a user via `$lookup` |
 | `GET` | `/api/users` | Admin | Paginated list of all users |
@@ -157,7 +159,7 @@ npm run verify:indexes -- --memory
 
 Verified live explain-plan results against MongoDB 7:
 
-- Exactly **4 custom indexes**: `users.email_1`, `users.interests_1`, `notes.owner_1__id_-1`, `posts.author_1__id_-1`.
+- Exactly **5 custom indexes**: `users.email_1`, `users.interests_1`, `users.nameTokens_1`, `notes.owner_1__id_-1`, `posts.author_1__id_-1`.
 - Zero unintended `COLLSCAN` and zero blocking `SORT` stages across all login, read, list, filtered count, and aggregation queries.
 - Scenario 2 `$lookup` early-stop confirmed (`docsExamined=2` for `limit=2` out of 15 posts, and `docsExamined=0` for `$count`).
 
