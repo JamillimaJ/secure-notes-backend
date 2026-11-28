@@ -6,6 +6,7 @@ import { Post } from '../models/Post';
 import { User } from '../models/User';
 import {
   buildUserPostsPipeline,
+  buildUserSearchFilter,
   buildUsersByInterestsPipeline,
 } from '../modules/users/users.service';
 
@@ -165,8 +166,8 @@ async function runAudit(): Promise<void> {
     ];
 
     console.log('\nCustom indexes found:', customIndexes);
-    if (customIndexes.length !== 4) {
-      throw new Error(`Expected exactly 4 custom indexes, found ${customIndexes.length}`);
+    if (customIndexes.length !== 5) {
+      throw new Error(`Expected exactly 5 custom indexes, found ${customIndexes.length}`);
     }
 
     const checks: Array<{ name: string; ok: boolean; detail: string }> = [];
@@ -250,7 +251,21 @@ async function runAudit(): Promise<void> {
       detail: `indexes=${adminNotesPlan.indexNames.join(',')}, stages=${adminNotesPlan.stages.join('->')}`,
     });
 
-    // 7. Scenario 1 filtered by interest
+    // 7. Name autocomplete search (any-word prefix via multikey nameTokens_1)
+    const searchExplain = await User.find(buildUserSearchFilter('audit'), { _id: 1, name: 1 })
+      .limit(8)
+      .explain('executionStats');
+    const searchPlan = inspectWinningPlan(searchExplain);
+    checks.push({
+      name: 'User name autocomplete (users.nameTokens)',
+      ok:
+        !searchPlan.hasCollScan &&
+        !searchPlan.hasBlockingSort &&
+        searchPlan.indexNames.includes('nameTokens_1'),
+      detail: `indexes=${searchPlan.indexNames.join(',')}, stages=${searchPlan.stages.join('->')}`,
+    });
+
+    // 8. Scenario 1 filtered by interest
     const s1Explain = await User.collection
       .aggregate(buildUsersByInterestsPipeline(0, 10, 'chess'))
       .explain('executionStats');
@@ -304,7 +319,7 @@ async function runAudit(): Promise<void> {
       throw new Error(`${failed} index audit check(s) failed`);
     }
 
-    console.log('\nAll 4 custom indexes and execution plans verified cleanly.');
+    console.log('\nAll 5 custom indexes and execution plans verified cleanly.');
   } finally {
     await disconnectDatabase();
     if (memoryServer) {
