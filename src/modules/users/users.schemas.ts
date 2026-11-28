@@ -16,6 +16,11 @@ export const usersByInterestsQuerySchema = paginationQuerySchema.extend({
   interest: z.string().trim().toLowerCase().min(1).max(50).optional(),
 });
 
+export const searchUsersQuerySchema = z.object({
+  q: z.string().trim().min(1, 'Search query is required').max(100),
+  limit: z.coerce.number().int().min(1).max(20).default(8),
+});
+
 export const adminCreateUserBodySchema = z
   .object({
     name: z.string().trim().min(1, 'Name is required').max(100),

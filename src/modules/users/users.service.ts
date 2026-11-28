@@ -3,13 +3,41 @@ import { PipelineStage, Types } from 'mongoose';
 import { getEnv } from '../../config/env';
 import { Note } from '../../models/Note';
 import { Post } from '../../models/Post';
-import { User } from '../../models/User';
+import { tokenizeName, User } from '../../models/User';
 import { AuthUser } from '../../types/express';
 import { AppError } from '../../utils/AppError';
 import { buildPaginationMeta, getPagination } from '../../utils/pagination';
 import { AdminCreateUserInput, AdminUpdateUserInput } from './users.schemas';
 
 export const MAX_USERS_PER_INTEREST_GROUP = 50;
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function buildUserSearchFilter(query: string): Record<string, unknown> {
+  const tokens = tokenizeName(query);
+  if (tokens.length === 0) {
+    return { _id: null };
+  }
+  if (tokens.length === 1) {
+    return { nameTokens: { $regex: `^${escapeRegex(tokens[0])}` } };
+  }
+  return {
+    $and: tokens.map((token) => ({
+      nameTokens: { $regex: `^${escapeRegex(token)}` },
+    })),
+  };
+}
+
+// Autocomplete search by any-word prefix backed by multikey { nameTokens: 1 } index.
+// Projects only _id and name to avoid leaking emails or roles.
+export async function searchUsersByName(query: string, limit: number) {
+  const filter = buildUserSearchFilter(query);
+  const items = await User.find(filter, { _id: 1, name: 1 }).limit(limit).lean();
+  items.sort((a, b) => a.name.localeCompare(b.name));
+  return { data: items };
+}
 
 export function buildUsersByInterestsPipeline(
   skip: number,

@@ -2,6 +2,12 @@ import { Request, Response } from 'express';
 import { AdminCreateUserInput, AdminUpdateUserInput } from './users.schemas';
 import * as usersService from './users.service';
 
+export async function searchUsers(req: Request, res: Response): Promise<void> {
+  const { q, limit } = req.query as unknown as { q: string; limit: number };
+  const result = await usersService.searchUsersByName(q, limit);
+  res.status(200).json(result);
+}
+
 export async function getUsersByInterests(req: Request, res: Response): Promise<void> {
   const { page, limit, interest } = req.query as unknown as {
     page: number;
