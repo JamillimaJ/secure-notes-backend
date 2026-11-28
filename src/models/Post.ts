@@ -41,10 +41,13 @@ const postSchema = new Schema<PostDocument>(
   }
 );
 
-// Explicit index declared via schema.index() only.
-// ESR compound index: Equality on author, Sort on _id: -1 (newest first).
+// Explicit indexes declared via schema.index() only.
+// 1. ESR compound index: Equality on author, Sort on _id: -1 (newest first).
 // Supports Scenario 2 $lookup paginated posts + $count sub-pipelines and cascade deleteMany({ author }).
 postSchema.index({ author: 1, _id: -1 });
+
+// 2. Supports GET /api/posts global feed sorted by Last Updated (updatedAt: -1) with zero blocking SORT.
+postSchema.index({ updatedAt: -1 });
 
 // Note: _id (built-in) supports single-post reads and deletes.
 
