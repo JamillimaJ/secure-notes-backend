@@ -44,7 +44,7 @@ src/
 
 ---
 
-## Minimal Indexing Strategy (5 Custom Indexes Total)
+## Minimal Indexing Strategy (6 Custom Indexes Total)
 
 Every custom index is declared exclusively via `schema.index(...)` with zero inline `index: true` or `unique: true` field options so the full indexing strategy is visible during code review.
 Global list views (`GET /api/users`, `GET /api/notes/all`) sort newest-first by `{ _id: -1 }` using MongoDB's built-in `_id` index and read totals via `estimatedDocumentCount()`, avoiding three redundant `{ createdAt: -1 }` indexes and unfiltered `COLLSCAN` counts.
@@ -60,6 +60,7 @@ Global list views (`GET /api/users`, `GET /api/notes/all`) sort newest-first by 
 | `notes` | `{ owner: 1, _id: -1 }` | Compound (ESR) | `GET /api/notes` paginated list, `countDocuments({ owner })` (`COUNT_SCAN`), and cascade delete |
 | `posts` | `{ _id: 1 }` (built-in) | Single (auto) | `GET /api/posts/:id` and `DELETE /api/posts/:id` |
 | `posts` | `{ author: 1, _id: -1 }` | Compound (ESR) | Scenario 2 `$lookup` paginated posts + `$count` sub-pipelines and cascade delete |
+| `posts` | `{ updatedAt: -1 }` | Single | `GET /api/posts` global feed sorted by Last Updated with zero blocking `SORT` |
 
 ---
 
@@ -111,6 +112,7 @@ All list endpoints accept `?page=1&limit=10` (clamped to `limit <= 50`) and retu
 | `PATCH` | `/api/users/:id` | Admin | Update user fields (protected by last-admin guard) |
 | `DELETE` | `/api/users/:id` | Admin | Retry-safe cascade delete (protected by self-delete and last-admin guards) |
 | `POST` | `/api/posts` | User, Admin | Publish a public post |
+| `GET` | `/api/posts` | User, Admin | Paginated feed of all public posts sorted by Last Updated (`updatedAt: -1`) |
 | `GET` | `/api/posts/:id` | User, Admin | Fetch a single public post |
 | `DELETE` | `/api/posts/:id` | Author, Admin | Delete a post (Admin allowed for public-content moderation) |
 
@@ -159,7 +161,7 @@ npm run verify:indexes -- --memory
 
 Verified live explain-plan results against MongoDB 7:
 
-- Exactly **5 custom indexes**: `users.email_1`, `users.interests_1`, `users.nameTokens_1`, `notes.owner_1__id_-1`, `posts.author_1__id_-1`.
+- Exactly **6 custom indexes**: `users.email_1`, `users.interests_1`, `users.nameTokens_1`, `notes.owner_1__id_-1`, `posts.author_1__id_-1`, `posts.updatedAt_-1`.
 - Zero unintended `COLLSCAN` and zero blocking `SORT` stages across all login, read, list, filtered count, and aggregation queries.
 - Scenario 2 `$lookup` early-stop confirmed (`docsExamined=2` for `limit=2` out of 15 posts, and `docsExamined=0` for `$count`).
 
