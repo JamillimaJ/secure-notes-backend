@@ -8,6 +8,7 @@ import {
   adminCreateUserBodySchema,
   adminUpdateUserBodySchema,
   listUsersQuerySchema,
+  searchUsersQuerySchema,
   userIdParamsSchema,
   userPostsParamsSchema,
   usersByInterestsQuerySchema,
@@ -19,6 +20,12 @@ export function createUsersRouter(): Router {
   router.use(authenticate);
 
   // Static & specific sub-resource routes registered strictly BEFORE /:id.
+  router.get(
+    '/search',
+    validate({ query: searchUsersQuerySchema }),
+    asyncHandler(usersController.searchUsers)
+  );
+
   router.get(
     '/by-interests',
     validate({ query: usersByInterestsQuerySchema }),

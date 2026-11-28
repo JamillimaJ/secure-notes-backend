@@ -398,5 +398,51 @@ describe('Secure Note-Taking API Integration Tests', () => {
         .set('Authorization', `Bearer ${adminToken}`);
       expect(adminDel.status).toBe(204);
     });
+
+    it('supports any-word prefix name search autocomplete without leaking email/role and stays in sync on rename', async () => {
+      const { user: alice, token: aliceToken } = await registerUser('Alice Rahman', 'alice@test.com');
+      await registerUser('Bob Karim', 'bob@test.com');
+
+      // Matches last-name prefix case-insensitively.
+      const lastNameRes = await request(app())
+        .get('/api/users/search?q=RAH')
+        .set('Authorization', `Bearer ${aliceToken}`);
+      expect(lastNameRes.status).toBe(200);
+      expect(lastNameRes.body.data).toEqual([{ _id: alice._id, name: 'Alice Rahman' }]);
+      expect(lastNameRes.body.data[0]).not.toHaveProperty('email');
+      expect(lastNameRes.body.data[0]).not.toHaveProperty('role');
+      expect(lastNameRes.body.data[0]).not.toHaveProperty('nameTokens');
+
+      // Matches multi-word prefix in any order.
+      const multiWordRes = await request(app())
+        .get('/api/users/search?q=rah+ali')
+        .set('Authorization', `Bearer ${aliceToken}`);
+      expect(multiWordRes.status).toBe(200);
+      expect(multiWordRes.body.data).toHaveLength(1);
+      expect(multiWordRes.body.data[0]._id).toBe(alice._id);
+
+      // Escapes regex metacharacters safely.
+      const regexSafeRes = await request(app())
+        .get('/api/users/search?q=.*')
+        .set('Authorization', `Bearer ${aliceToken}`);
+      expect(regexSafeRes.status).toBe(200);
+      expect(regexSafeRes.body.data).toEqual([]);
+
+      // Renaming via PATCH /auth/me refreshes nameTokens.
+      await request(app())
+        .patch('/api/auth/me')
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .send({ name: 'Alice Chowdhury' });
+
+      const oldTokenRes = await request(app())
+        .get('/api/users/search?q=rah')
+        .set('Authorization', `Bearer ${aliceToken}`);
+      expect(oldTokenRes.body.data).toEqual([]);
+
+      const newTokenRes = await request(app())
+        .get('/api/users/search?q=chow')
+        .set('Authorization', `Bearer ${aliceToken}`);
+      expect(newTokenRes.body.data).toEqual([{ _id: alice._id, name: 'Alice Chowdhury' }]);
+    });
   });
 });

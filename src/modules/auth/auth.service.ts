@@ -1,7 +1,7 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { getEnv } from '../../config/env';
-import { User } from '../../models/User';
+import { tokenizeName, User } from '../../models/User';
 import { AppError } from '../../utils/AppError';
 import { LoginInput, RegisterInput, UpdateProfileInput } from './auth.schemas';
 
@@ -58,9 +58,10 @@ export async function getMyProfile(userId: string) {
 }
 
 export async function updateMyProfile(userId: string, input: UpdateProfileInput) {
-  const updateFields: Partial<UpdateProfileInput> = {};
+  const updateFields: Partial<UpdateProfileInput> & { nameTokens?: string[] } = {};
   if (input.name !== undefined) {
     updateFields.name = input.name;
+    updateFields.nameTokens = tokenizeName(input.name);
   }
   if (input.interests !== undefined) {
     updateFields.interests = input.interests;

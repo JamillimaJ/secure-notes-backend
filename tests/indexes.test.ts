@@ -6,6 +6,7 @@ import { Post } from '../src/models/Post';
 import { User } from '../src/models/User';
 import {
   buildUserPostsPipeline,
+  buildUserSearchFilter,
   buildUsersByInterestsPipeline,
 } from '../src/modules/users/users.service';
 import { extractLookupStats, inspectWinningPlan } from '../src/scripts/verifyIndexes';
@@ -61,7 +62,7 @@ describe('MongoDB Minimal Indexing & Explain Plan Audit', () => {
     await stopTestDatabase();
   });
 
-  it('defines exactly 4 custom indexes across all collections via schema.index()', async () => {
+  it('defines exactly 5 custom indexes across all collections via schema.index()', async () => {
     const [userIdx, noteIdx, postIdx] = await Promise.all([
       User.collection.indexes(),
       Note.collection.indexes(),
@@ -72,10 +73,20 @@ describe('MongoDB Minimal Indexing & Explain Plan Audit', () => {
     const noteCustom = noteIdx.filter((i) => i.name !== '_id_').map((i) => i.name).sort();
     const postCustom = postIdx.filter((i) => i.name !== '_id_').map((i) => i.name).sort();
 
-    expect(userCustom).toEqual(['email_1', 'interests_1']);
+    expect(userCustom).toEqual(['email_1', 'interests_1', 'nameTokens_1']);
     expect(noteCustom).toEqual(['owner_1__id_-1']);
     expect(postCustom).toEqual(['author_1__id_-1']);
-    expect(userCustom.length + noteCustom.length + postCustom.length).toBe(4);
+    expect(userCustom.length + noteCustom.length + postCustom.length).toBe(5);
+  });
+
+  it('uses multikey nameTokens_1 index for any-word name autocomplete with zero COLLSCAN and zero SORT', async () => {
+    const explain = await User.find(buildUserSearchFilter('tar'), { _id: 1, name: 1 })
+      .limit(8)
+      .explain('executionStats');
+    const summary = inspectWinningPlan(explain);
+    expect(summary.hasCollScan).toBe(false);
+    expect(summary.hasBlockingSort).toBe(false);
+    expect(summary.indexNames).toContain('nameTokens_1');
   });
 
   it('uses unique email_1 index for login lookup with zero COLLSCAN', async () => {
